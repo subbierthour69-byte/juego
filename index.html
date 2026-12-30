@@ -1000,7 +1000,7 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:40}
     <div><label for="mode">Modo</label><select id="mode"><option value="j">Individual (jugadores)</option><option value="e">Por equipos</option></select></div>
     <div><label for="nt">¿Cuántos?</label><input id="nt" type="number" min="2" max="25" value="3"></div>
     <div><label for="sec">Segundos por pregunta</label><input id="sec" type="number" min="5" max="120" value="15"></div>
-    <div><label for="bk">Casillas que retrocede si se acaba el tiempo</label><input id="bk" type="number" min="0" max="5" value="2"></div>
+    <div><label for="bk">Casillas que retrocede si no responde (sugerido)</label><input id="bk" type="number" min="1" max="12" value="2"></div>
   </div>
   <div class="row">
     <div><label for="th">Tema festivo</label><select id="th"></select></div>
@@ -1024,6 +1024,7 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:40}
     <div class="tn"><span id="tt" class="tok"></span><span id="tn"></span></div>
     <div class="dr"><div class="dwrap"><div id="dice" class="die3"><div class="cube" id="cube"></div></div></div><button id="rb" class="go" onclick="roll()">Tirar dado</button></div>
   </div>
+  <div class="row" style="justify-content:center"><div><label for="who">¿Quién responde?</label><select id="who" onchange="pickP(+this.value)"></select></div></div>
   <div class="chips" id="chips"></div>
   <div id="msg" role="status" aria-live="polite"></div>
   <div id="board"></div>
@@ -1046,6 +1047,11 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:40}
     <button class="nob" onclick="bad()">❌ Respondió mal</button>
   </div>
 </div></div>
+
+<div id="pm" class="ov hide"><div class="carta"><h2 id="pt"></h2>
+<p><label for="st">🦊 ¿Alguien más contestó bien y roba el avance?</label><br><select id="st"></select></p>
+<p><label for="nb">Casillas a retroceder (1 a 12)</label><br><input id="nb" type="number" min="1" max="12" value="3" style="width:80px"></p>
+<div class="btns"><button class="nob" onclick="pen('back')">⬅️ Retroceder</button><button class="nob" onclick="pen('rand')">🎲 Al azar 1-12</button><button class="nob" onclick="pen('jail')">⛓️ Cárcel</button><button class="nob" onclick="pen('start')">🏁 Al inicio</button><button class="sec" onclick="pen('none')">Sin castigo</button></div></div></div>
 
 <div id="wm" class="ov hide"><div class="carta"><div class="big">🏆</div><h2 id="wt" style="font-size:clamp(1.8rem,6vw,2.8rem);margin:8px 0 14px"></h2>
 <div class="btns"><button class="go" onclick="reset()">Jugar otra vez</button> <button class="sec" onclick="undo()">Deshacer jugada</button></div></div></div>
@@ -1219,6 +1225,7 @@ function renderAll(){
   $('tt').textContent=P[turn].e;$('tt').style.setProperty('--pc',P[turn].c);
   $('tn').textContent='Turno de '+P[turn].n;
   $('rb').disabled=phase!='roll';
+  opts('who','',false);$('who').value=turn;$('who').disabled=phase!='roll';
 }
 function renderBoard2D(){
   var b=$('board'),cols=innerWidth<640?4:7,rows=Math.ceil((N+1)/cols);
@@ -1256,6 +1263,11 @@ function rrect(x,X,Y,w,h,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,
 var EMF='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 function webglOK(){try{var c=document.createElement('canvas');return !!(window.THREE&&(c.getContext('webgl2')||c.getContext('webgl')))}catch(e){return false}}
 var GIFT=[6,12,20,32,41,47,53,60,67,74],STAR=[34,44],TRAP={
+ 15:{i:'⛓️',n:'¡A la cárcel! Esperas 3 preguntas',skip:3},
+ 50:{i:'⛓️',n:'¡A la cárcel! Esperas 3 preguntas',skip:3},
+ 72:{i:'⛓️',n:'¡A la cárcel! Esperas 3 preguntas',skip:3},
+ 45:{i:'🏁',n:'¡Regresa al inicio!',go:0},
+ 83:{i:'🏁',n:'¡Regresa al inicio!',go:0},
  19:{i:'🔥',n:'¡Chimenea! Pierdes un turno',skip:1},
  29:{i:'🧊',n:'¡Hielo resbaloso! Retrocede 5',go:24},
  38:{i:'🧝',n:'¡Duende travieso! Regresa a la casilla 26',go:26},
@@ -1562,20 +1574,37 @@ function good(){
   say('✅ ¡Correcto! Avanza a la casilla '+target);sfxGood();
   walk(turn,target,land);
 }
-function bad(){
-  if(phase!='question')return;stopTimer();snap();phase='moving';$('qm').classList.add('hide');
-  say('❌ Casi... se queda en su casilla');sfxBad();setTimeout(next,1400);
+function bad(){if(phase=='question'){sfxBad();fail('❌ Respondió mal')}}
+function timeout(){if(phase=='question'){sfxBuzz();fail('⏰ Se acabó el tiempo')}}
+function opts(sel,first,skipTurn){
+  var e=$(sel);e.innerHTML=first;
+  P.forEach(function(p,k){if(skipTurn&&k==turn)return;var o=new Option(p.e+' '+p.n+(p.skip?' ⛓️ espera '+p.skip:'')+' · casilla '+p.p,k);o.disabled=p.skip>0;e.add(o)});
 }
-function timeout(){
-  if(phase!='question')return;snap();phase='moving';$('qm').classList.add('hide');
-  say('⏰ ¡Se acabó el tiempo! Retrocede '+(back==1?'1 casilla':back+' casillas'));sfxBuzz();
-  var to=Math.max(0,P[turn].p-back);setTimeout(function(){walk(turn,to,function(){setTimeout(next,700)})},900);
+function fail(m){
+  stopTimer();snap();phase='penalty';$('qm').classList.add('hide');
+  $('pt').textContent=m+': '+P[turn].n;opts('st','<option value="">Nadie roba</option>',true);
+  $('nb').value=Math.max(1,Math.min(12,back||3));$('pm').classList.remove('hide');pub();
 }
+function pen(t){
+  if(phase!='penalty')return;phase='moving';$('pm').classList.add('hide');
+  var k=turn,p=P[k],v=$('st').value,steps=target-p.p,to=p.p;
+  var n=t=='rand'?1+Math.floor(Math.random()*12):Math.max(1,Math.min(12,+$('nb').value||1));
+  if(t=='back'||t=='rand'){to=Math.max(0,p.p-n);say('⬅️ '+p.n+' retrocede '+n)}
+  if(t=='start'){to=0;say('🏁 '+p.n+' regresa al inicio')}
+  if(t=='jail'){p.skip=3;say('⛓️ '+p.n+' va a la cárcel por 3 preguntas');sfxTrap()}
+  walk(k,to,function(){
+    if(v==='')return setTimeout(next,800);
+    var q=P[+v];turn=+v;target=Math.min(N,q.p+steps);
+    say('🦊 '+q.n+' roba el avance y llega a la '+target);sfxGift();
+    setTimeout(function(){walk(turn,target,land)},900);
+  });
+}
+function pickP(k){if(phase=='roll'&&!P[k].skip){turn=k;renderAll()}}
 function walk(i,to,cb){
-  var iv=setInterval(function(){
+  var fast=Math.abs(P[i].p-to)>12,iv=setInterval(function(){
     var p=P[i];if(p.p==to){clearInterval(iv);return cb()}
     p.p+=p.p<to?1:-1;sfxHop(p.p);renderBoard();
-  },320);
+  },fast?90:320);
 }
 function again(m){phase='roll';say(m);renderAll()}
 function land(){
@@ -1590,8 +1619,10 @@ function land(){
   next();
 }
 function next(){
-  turn=(turn+1)%P.length;
-  while(P[turn].skip>0){P[turn].skip--;say('⏭️ '+P[turn].n+' pierde este turno');turn=(turn+1)%P.length}
+  P.forEach(function(x,k){if(k!=turn&&x.skip>0)x.skip--});
+  if(P.every(function(x){return x.skip>0}))P.forEach(function(x){x.skip=0});
+  while(P[turn].skip>0)turn=(turn+1)%P.length;
+  if(P[turn]&&hist.length&&turn==hist[hist.length-1].t){var j=(turn+1)%P.length;while(P[j].skip>0)j=(j+1)%P.length;turn=j}
   phase='roll';renderAll();
 }
 function win(){
@@ -1605,7 +1636,7 @@ function undo(){
   $('wm').classList.add('hide');say('↩️ Jugada deshecha');renderAll();
 }
 function reset(){
-  stopTimer();phase='';started=false;$('wm').classList.add('hide');$('qm').classList.add('hide');
+  stopTimer();phase='';started=false;$('pm').classList.add('hide');$('wm').classList.add('hide');$('qm').classList.add('hide');
   $('game').classList.add('hide');$('setup').classList.remove('hide');pub();
 }
 window.addEventListener('resize',function(){if(P.length&&!$('game').classList.contains('hide'))renderBoard()});
