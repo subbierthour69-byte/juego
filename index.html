@@ -1352,6 +1352,9 @@ function build3d(){
     }
   }
   R.snow=null;
+  function sign(t,col,x,y,z){var cv=mkCanvas(1024,200),q=cv.getContext('2d');q.fillStyle='#fff';q.fillRect(0,0,1024,200);q.strokeStyle=col;q.lineWidth=22;q.strokeRect(11,11,1002,178);
+    q.fillStyle=col;q.textAlign='center';q.textBaseline='middle';q.font='700 76px "Lilita One",Arial,'+EMF;q.fillText(t,512,104,960);
+    var p=new THREE.Sprite(new THREE.SpriteMaterial({map:mkTex(cv)}));p.scale.set(6.4,1.25,1);p.position.set(x,y,z);G3.add(p)}
   if(BRD=='navidad'){
   function tree(x,z,k){var t=new THREE.Group();t.position.set(x,0,z);t.scale.setScalar(k);G3.add(t);
     add(t,box(.2,.4,.2),'#7a4a21',0,.2,0);[0,1,2].forEach(function(n){add(t,cone(.7-n*.17,.8),'#177245',0,.7+n*.42,0)});
@@ -1360,16 +1363,19 @@ function build3d(){
   function snowman(x,z){var t=new THREE.Group();t.position.set(x,0,z);G3.add(t);
     add(t,ball(.45),'#fff',0,.4,0);add(t,ball(.32),'#fff',0,1.02,0);add(t,cone(.07,.3),'#ff8a1f',0,1.02,.4).rotation.x=Math.PI/2;
     add(t,cone(.28,.5),'#c4162f',0,1.5,0);[-.11,.11].forEach(function(e){add(t,ball(.045),'#111',e,1.12,.29)});R.spin.push(t)}
-  tree(-3.6,-1,1.5);tree(3.8,.2,1.2);tree(5,-2,1);snowman(-4.6,1.8);snowman(4.6,2.4);
-  /* Santa con su saco, al centro */
-  var sn=new THREE.Group();sn.position.set(.8,0,.9);G3.add(sn);
+  function cyl(r,h){return new THREE.CylinderGeometry(r,r,h,24)}
+  tree(0,-1,2.3);tree(-4.6,-2,1.1);tree(4.6,-2,1.1);snowman(-4.5,.4);snowman(4.5,1.6);
+  [[-1.3,.3,'#c4162f'],[-.5,.6,'#2f6bff'],[.5,.5,'#1f9d55'],[1.3,.2,'#8a2be2'],[-.9,1,'#ffc61a']].forEach(function(g){
+    add(G3,box(.6,.5,.6),g[2],g[0],.25,g[1]);add(G3,box(.63,.53,.12),'#fff',g[0],.25,g[1]);add(G3,ball(.11),'#fff',g[0],.57,g[1])});
+  var sn=new THREE.Group();sn.position.set(-2.8,0,1.7);G3.add(sn);
   add(sn,ball(.6),'#c4162f',0,.55,0);add(sn,ball(.36),'#ffd9b8',0,1.35,0);add(sn,ball(.3),'#fff',0,1.17,.18);
   add(sn,cone(.34,.65),'#c4162f',0,1.9,-.03);add(sn,ball(.11),'#fff',0,2.25,-.03);
-  [-.13,.13].forEach(function(e){add(sn,ball(.045),'#111',e,1.45,.33)});
-  add(sn,ball(.55),'#9a6a35',-1.1,.45,0);R.spin.push(sn);
-  var tc=mkCanvas(1024,192),x=tc.getContext('2d');x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
-  x.font='700 108px "Lilita One","Baloo 2",Arial';x.lineWidth=22;x.strokeStyle='#fff';x.strokeText('La Oca de Navidad',512,100);x.fillStyle='#c4162f';x.fillText('La Oca de Navidad',512,100);
-  var ti=new THREE.Sprite(new THREE.SpriteMaterial({map:mkTex(tc)}));ti.scale.set(5.6,1.05,1);ti.position.set(.6,1.3,-.9);G3.add(ti);
+  [-.13,.13].forEach(function(e){add(sn,ball(.045),'#111',e,1.45,.33)});add(sn,ball(.5),'#9a6a35',-.8,.45,-.3);R.spin.push(sn);
+  var rn=new THREE.Group();rn.position.set(2.7,0,1.6);rn.rotation.y=-.4;G3.add(rn);
+  add(rn,box(1,.55,.5),'#9a6a35',0,.75,0);add(rn,ball(.32),'#9a6a35',.65,1.3,0);add(rn,ball(.11),'#e81c2e',.97,1.28,0);
+  [[-.35,-.17],[-.35,.17],[.35,-.17],[.35,.17]].forEach(function(l){add(rn,box(.13,.55,.13),'#6b4423',l[0],.27,l[1])});
+  [-.18,.18].forEach(function(z){add(rn,box(.07,.6,.07),'#f3e2c0',.55,1.75,z).rotation.x=z*2;add(rn,box(.3,.07,.07),'#f3e2c0',.65,1.85,z*1.4);add(rn,ball(.05),'#111',.9,1.4,z*.8)});
+  sign('🎄 La Oca de Navidad 🎅','#c4162f',0,2.4,-7);
   var sg=new THREE.BufferGeometry(),a=new Float32Array(900);for(i=0;i<900;i++)a[i]=i%3==1?Math.random()*6:(Math.random()-.5)*(i%3?14:18);
   sg.setAttribute('position',new THREE.BufferAttribute(a,3));R.snow=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.11}));G3.add(R.snow);
   } else if(BRD=='serp'){
@@ -1381,11 +1387,37 @@ function build3d(){
         add(G3,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),60,.14,10),col,0,0,0);add(G3,ball(.27),col,A.x,.78,A.z);add(G3,ball(.14),col,B.x,.72,B.z);
         [-.11,.11].forEach(function(e){add(G3,ball(.09),'#fff',A.x+e,.99,A.z+.1);add(G3,ball(.045),'#111',A.x+e,1,A.z+.18)})}
     });
-  } else {
-    var mc=mkCanvas(512,256),m=mc.getContext('2d');m.textAlign='center';m.textBaseline='middle';
-    m.fillStyle='#fff';m.fillRect(0,0,512,256);m.fillStyle='#14213d';m.font='700 52px "Lilita One",Arial';m.fillText(BRD=='loca'?'La Oca Loca':'Oca del Nacimiento',256,60);
-    m.font='96px '+EMF;m.fillText(BRD=='loca'?'🌮🦆🍩':'🌟👶🫏',256,170);
-    var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:mkTex(mc)}));sp.scale.set(4.6,2.3,1);sp.position.set(-1,1.5,.2);G3.add(sp);
+  }
+  if(BRD=='serp'){
+    sign('🐍 Serpientes y Escaleras 🪜','#5b3a8e',0,2.6,-5.6);
+    [[-6.4,'#3fae3a'],[6.4,'#f0642d']].forEach(function(v){var x=v[0],pts=[];for(var i=0;i<=90;i++){var t=i/90,an=t*Math.PI*6,r=.85-t*.4;pts.push(new THREE.Vector3(x+Math.cos(an)*r,.25+t*1.6,-1+Math.sin(an)*r))}
+      add(G3,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),160,.22,10),v[1],0,0,0);var h=pts[90];add(G3,ball(.42),v[1],h.x,h.y+.2,h.z);
+      [-.17,.17].forEach(function(e){add(G3,ball(.13),'#fff',h.x+e,h.y+.45,h.z+.24);add(G3,ball(.065),'#111',h.x+e,h.y+.47,h.z+.36)});add(G3,box(.1,.04,.45),'#e81c2e',h.x,h.y+.1,h.z+.55);
+      [-.35,.35].forEach(function(e){add(G3,box(.11,3,.11),'#8b5a2b',x+e,1.5,3)});for(var y=.35;y<3;y+=.45)add(G3,box(.75,.09,.09),'#c68642',x,y,3)});
+  }
+  if(BRD=='loca'){
+    sign('🦆 La Oca Loca 🌮','#0b6e8a',0,2.6,-6.1);
+    var oc=new THREE.Group();oc.position.set(-1,0,0);G3.add(oc);R.spin.push(oc);
+    var bd=add(oc,ball(.95),'#fff',0,.95,0);bd.scale.set(1.3,.9,1);add(oc,new THREE.CylinderGeometry(.2,.28,1.2,16),'#fff',.85,1.75,0).rotation.z=-.3;
+    add(oc,ball(.45),'#fff',1.05,2.45,0);add(oc,cone(.19,.55),'#ff8a1f',1.6,2.38,0).rotation.z=-Math.PI/2;
+    [-.32,.32].forEach(function(z){add(oc,ball(.09),'#111',1.28,2.62,z);add(oc,ball(.55),'#e8eef5',-.2,1.05,z*2.6).scale.set(1.2,.6,.35)});
+    add(oc,cone(.38,.8),'#c4162f',1,3.1,0);add(oc,ball(.14),'#ffd54a',1,3.55,0);
+    var dn=add(G3,new THREE.TorusGeometry(.55,.27,14,32),'#c68642',-4,.9,0),gl=add(G3,new THREE.TorusGeometry(.55,.22,14,32),'#ff5fa2',-4,.9,.1);R.spin.push(dn,gl);
+    var tc2=add(G3,new THREE.CylinderGeometry(.9,.9,.45,24,1,false,0,Math.PI),'#f5c04a',1.9,.45,.5);tc2.rotation.set(0,Math.PI/2,Math.PI/2);
+    for(var j=0;j<14;j++)add(G3,ball(.16),['#3fae3a','#e63946','#8b5a2b'][j%3],1.25+j*.1,.9+(j%2)*.1,.5);
+  }
+  if(BRD=='naci'){
+    sign('⭐ Oca del Nacimiento ⭐','#a8480a',0,2.6,-6.1);
+    var st=new THREE.Group();st.position.set(-1,0,-.3);G3.add(st);
+    add(st,box(5,.12,2.8),'#d9a441',0,.06,.2);[-2.2,2.2].forEach(function(x){add(st,box(.18,2,.18),'#6b4423',x,1,-.8)});
+    add(st,box(4.6,1.7,.1),'#a9713f',0,.9,-1);[-1,1].forEach(function(k){add(st,box(2.8,.16,1.1),'#7a3e12',k*1.2,2.25,-.7).rotation.z=-k*.3});
+    function persona(x,ropa,velo){add(st,cone(.48,1.25),ropa,x,.7,0);add(st,ball(.27),'#e8b890',x,1.45,0);add(st,ball(.3),velo,x,1.55,-.1);[-.09,.09].forEach(function(e){add(st,ball(.035),'#111',x+e,1.48,.26)})}
+    persona(-.85,'#2f6bff','#dfe9ff');persona(.85,'#7a4a21','#4a2c12');
+    add(st,box(.75,.32,.5),'#8b5a2b',0,.3,.55);add(st,box(.68,.08,.44),'#ffe08a',0,.5,.55);add(st,ball(.19),'#e8b890',-.14,.68,.55);add(st,ball(.2),'#fff',.14,.62,.55).scale.set(1.5,.8,1);
+    add(st,new THREE.TorusGeometry(.26,.03,8,24),'#ffd54a',-.14,.72,.45);
+    [[-1.9,'#8d8d93'],[1.9,'#8b4a2b']].forEach(function(an){add(st,box(.75,.5,.45),an[1],an[0],.6,.3);add(st,ball(.27),an[1],an[0]*.82,1,.5);
+      [-.25,.25].forEach(function(e){add(st,box(.12,.4,.12),an[1],an[0]+e,.2,.3);add(st,cone(.07,.35),an[1],an[0]*.82+e*.6,1.33,.5)})});
+    var es=add(st,new THREE.OctahedronGeometry(.45),'#ffd54a',0,2.9,-.6);R.spin.push(es);
   }
   var pr=[[0,0],[.25,0],[.25,.07],[.1,.12],[.1,.35],[.34,.85],[.28,.85],[0,.5]].map(function(a){return new THREE.Vector2(a[0],a[1])});
   R.trophy=new THREE.Mesh(new THREE.LatheGeometry(pr,20),new THREE.MeshStandardMaterial({color:'#ffc61a',metalness:.5,roughness:.3,side:THREE.DoubleSide}));R.trophy.visible=false;G3.add(R.trophy);
@@ -1485,7 +1517,7 @@ function fit3d(){
   R.base=cam.position.clone();R.T=T;
 }
 function sync3d(){
-  var R=R3,b=$('board'),cols=BRD=='navidad'?17:BRD=='serp'?11:13,rows=BRD=='navidad'?13:BRD=='serp'?10:11,w=b.clientWidth;
+  var R=R3,b=$('board'),cols=BRD=='navidad'?17:BRD=='serp'?15:13,rows=BRD=='navidad'?13:BRD=='serp'?10:11,w=b.clientWidth;
   if(!w)return;
   b.style.aspectRatio='1.45';
   var h=b.clientHeight,key=BRD+N+'|'+curTh+'|'+SN[0]+TILE[0][0]+'|'+cols;
