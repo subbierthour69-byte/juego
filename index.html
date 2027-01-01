@@ -895,7 +895,7 @@ loadCustomAudio().then(() => { if ($('audioModal').classList.contains('open')) r
     <button class="btn" style="background:#1c0830;font-size:.9rem;padding:9px 14px" onclick="closeOca()">◀ Volver a 100 Nutri-Kidz</button>
     <button class="btn" style="background:#1c0830;font-size:.9rem;padding:9px 14px" onclick="openDisplay()">📺 Proyección</button>
   </div>
-  <iframe id="ocaFrame" title="La Oca de la Nutrición" style="width:100%;height:100%;border:0"></iframe>
+  <iframe allowfullscreen id="ocaFrame" title="La Oca de la Nutrición" style="width:100%;height:100%;border:0"></iframe>
 </div>
 <script type="text/plain" id="ocaSrc"><!DOCTYPE html>
 <html lang="es">
@@ -999,6 +999,7 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:40}
   <div class="row">
     <div><label for="mode">Modo</label><select id="mode"><option value="j">Individual (jugadores)</option><option value="e">Por equipos</option></select></div>
     <div><label for="nt">¿Cuántos?</label><input id="nt" type="number" min="2" max="25" value="3"></div>
+    <div><label for="mins">Modo rápido: minutos (0 = sin límite)</label><input id="mins" type="number" min="0" max="180" value="0"></div>
     <div><label for="sec">Segundos por pregunta</label><input id="sec" type="number" min="5" max="120" value="15"></div>
     <div><label for="bk">Casillas que retrocede si no responde (sugerido)</label><input id="bk" type="number" min="1" max="12" value="2"></div>
   </div>
@@ -1010,10 +1011,11 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:40}
   </div>
   <div id="names"></div>
   <h2 style="margin-top:16px">Preguntas</h2>
-  <label for="qs">Una por línea: nivel | pregunta | respuesta (nivel 1, 2 o 3; es opcional). No se repiten hasta que salgan todas.<br>Cargar archivos .txt o .csv: <input type="file" multiple accept=".txt,.csv" onchange="loadQ(this)"></label>
+  <label for="qs">Una por línea: nivel | pregunta | respuesta | explicación (el nivel 1, 2 o 3 y la explicación son opcionales). No se repiten hasta que salgan todas.<br>Cargar archivos .txt o .csv: <input type="file" multiple accept=".txt,.csv" onchange="loadQ(this)"></label>
   <textarea id="qs"></textarea>
   <div class="btns">
     <button class="sec" onclick="$('qs').value=DEF.join('\n')">Restaurar ejemplo</button>
+    <button id="cont" class="sec hide" onclick="cont()">💾 Continuar partida guardada</button>
     <button class="go" onclick="start()">¡A jugar!</button>
   </div>
 </div>
@@ -1023,14 +1025,18 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:40}
 <div id="game" class="hide">
   <div class="hud">
     <div class="tn"><span id="tt" class="tok"></span><span id="tn"></span></div>
-    <div class="dr"><div class="dwrap"><div id="dice" class="die3"><div class="cube" id="cube"></div></div></div><button id="rb" class="go" onclick="roll()">Tirar dado</button></div>
+    <div style="display:none"><div id="dice" class="die3"><div class="cube" id="cube"></div></div></div><div style="text-align:center"><b>🎲 ¿Cuánto salió en el dado? Avanzar:</b><div class="btns" id="adv"><button class="go" style="min-width:48px;padding:8px 10px" onclick="adv(1)">1</button><button class="go" style="min-width:48px;padding:8px 10px" onclick="adv(2)">2</button><button class="go" style="min-width:48px;padding:8px 10px" onclick="adv(3)">3</button><button class="go" style="min-width:48px;padding:8px 10px" onclick="adv(4)">4</button><button class="go" style="min-width:48px;padding:8px 10px" onclick="adv(5)">5</button><button class="go" style="min-width:48px;padding:8px 10px" onclick="adv(6)">6</button><button class="go" style="min-width:48px;padding:8px 10px" onclick="adv(7)">7</button><button class="go" style="min-width:48px;padding:8px 10px" onclick="adv(8)">8</button><button class="go" style="min-width:48px;padding:8px 10px" onclick="adv(9)">9</button><button class="go" style="min-width:48px;padding:8px 10px" onclick="adv(10)">10</button><button class="go" style="min-width:48px;padding:8px 10px" onclick="adv(11)">11</button><button class="go" style="min-width:48px;padding:8px 10px" onclick="adv(12)">12</button></div></div>
   </div>
   <div class="row" style="justify-content:center"><div><label for="who">¿Quién responde?</label><select id="who" onchange="pickP(+this.value)"></select></div></div>
   <div class="chips" id="chips"></div>
+  <div id="clk" style="text-align:center;font-size:1.4rem;font-weight:700"></div>
   <div id="msg" role="status" aria-live="polite"></div>
   <div id="board"></div>
   <div class="btns" id="act" style="margin-top:16px">
-    <button class="sec" onclick="undo()">Deshacer jugada</button>
+    <button class="sec" onclick="undo()">↩️ Deshacer jugada</button>
+    <span>Mover al jugador elegido a la casilla <input id="mv" type="number" min="0" style="width:80px"> <button class="sec" onclick="fix()">Corregir</button></span>
+    <button class="sec" onclick="finish(true)">🏁 Terminar: gana el que va adelante</button>
+    <button class="sec" onclick="full()">⛶ Pantalla completa</button>
     <button class="sec" onclick="reset()">Reiniciar o editar</button>
   </div>
 </div>
@@ -1043,7 +1049,9 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:40}
   </div>
   <div id="qa"></div>
   <div class="btns">
-    <button class="sec" onclick="showAns()">Ver respuesta</button>
+    <button class="sec" onclick="toggleAns()">🙈 Ocultar / ver mi respuesta</button>
+    <button class="sec" onclick="showAns()">📺 Mostrar a todos</button>
+    <button class="sec" onclick="cancelQ()">↩️ Corregir número</button>
     <button class="okb" onclick="good()">✅ Respondió bien</button>
     <button class="nob" onclick="bad()">❌ Respondió mal</button>
   </div>
@@ -1052,9 +1060,12 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:40}
 <div id="pm" class="ov hide"><div class="carta"><h2 id="pt"></h2>
 <p><label for="st">🦊 ¿Alguien más contestó bien y roba el avance?</label><br><select id="st"></select></p>
 <p><label for="nb">Casillas a retroceder (1 a 12)</label><br><input id="nb" type="number" min="1" max="12" value="3" style="width:80px"></p>
-<div class="btns"><button class="nob" onclick="pen('back')">⬅️ Retroceder</button><button class="nob" onclick="pen('rand')">🎲 Al azar 1-12</button><button class="nob" onclick="pen('jail')">⛓️ Cárcel</button><button class="nob" onclick="pen('start')">🏁 Al inicio</button><button class="sec" onclick="pen('none')">Sin castigo</button></div></div></div>
+<div class="btns"><button class="nob" onclick="pen('back')">⬅️ Retroceder</button><button class="nob" onclick="pen('rand')">🎲 Al azar 1-12</button><button class="nob" onclick="pen('jail')">⛓️ Cárcel</button><button class="nob" onclick="pen('start')">🏁 Al inicio</button><button class="sec" onclick="pen('none')">Sin castigo</button><button class="sec" onclick="undo()">↩️ Deshacer</button></div></div></div>
+
+<div id="tm" class="ov hide" style="z-index:55"><div class="carta" style="text-align:center"><div class="big" id="ti2"></div><h2 id="tt2" style="font-size:clamp(1.6rem,5vw,2.4rem)"></h2><p id="tx" style="font-size:1.3rem"></p><div class="btns"><button class="go" onclick="contAl()">Continuar</button></div></div></div>
 
 <div id="wm" class="ov hide"><div class="carta"><div class="big">🏆</div><h2 id="wt" style="font-size:clamp(1.8rem,6vw,2.8rem);margin:8px 0 14px"></h2>
+<div id="fl" style="text-align:left;max-height:35vh;overflow:auto;margin-bottom:12px"></div>
 <div class="btns"><button class="go" onclick="reset()">Jugar otra vez</button> <button class="sec" onclick="undo()">Deshacer jugada</button></div></div></div>
 <button class="sec" style="position:fixed;left:10px;bottom:10px;z-index:60" onclick="toggleMusic()">🎵 Música</button>
 <button id="snd" class="sec" onclick="toggleSnd()" aria-label="Sonido">🔊</button>
@@ -1208,11 +1219,12 @@ function toggleMusic(){
 function loadQ(inp){[].forEach.call(inp.files,function(f){var r=new FileReader();r.onload=function(){
   $('qs').value=($('qs').value.trim()+'\n'+r.result.replace(/\r/g,'').replace(/[;\t]/g,'|')).trim();ls('oca-q',$('qs').value)};r.readAsText(f)});inp.value=''}
 function start(){
-  var seen={};Q=$('qs').value.split('\n').map(function(l){return l.trim()}).filter(Boolean).map(function(l){var s=l.split('|').map(function(z){return z.trim()}),v=0;if(s.length>2&&/^[123]$/.test(s[0]))v=+s.shift();return{v:v,q:s[0],a:s[1]||''}}).filter(function(o){if(!o.q||seen[o.q])return false;return seen[o.q]=true});
+  var seen={};Q=$('qs').value.split('\n').map(function(l){return l.trim()}).filter(Boolean).map(function(l){var s=l.split('|').map(function(z){return z.trim()}),v=0;if(s.length>2&&/^[123]$/.test(s[0]))v=+s.shift();return{v:v,q:s[0],a:s[1]||'',x:s.slice(2).join(', ')}}).filter(function(o){if(!o.q||seen[o.q])return false;return seen[o.q]=true});
   if(Q.length<5){alert('Escribe al menos 5 preguntas.');return}
   setBoard($('brd').value);
   secs=Math.max(5,Math.min(120,parseInt($('sec').value)||15));
-  back=parseInt($('bk').value);if(isNaN(back))back=2;back=Math.max(0,Math.min(5,back));
+  back=parseInt($('bk').value);if(isNaN(back))back=2;back=Math.max(0,Math.min(12,back));
+  var mn=parseInt($('mins').value)||0;endAt=mn>0?Date.now()+mn*60000:0;fails={};
   ls('oca-q',$('qs').value);ls('oca-th',curTh);ls('oca-ti',$('tin').value);ls('oca-sub',$('sin').value);ls('oca-s',secs);ls('oca-b',back);
   var ins=document.querySelectorAll('#names input'),sel=document.querySelectorAll('#names select');
   try{used=JSON.parse(ls('oca-used'))||{}}catch(e){used={}}
@@ -1225,8 +1237,9 @@ function renderAll(){
   renderBoard();
   $('tt').textContent=P[turn].e;$('tt').style.setProperty('--pc',P[turn].c);
   $('tn').textContent='Turno de '+P[turn].n;
-  $('rb').disabled=phase!='roll';
+  [].forEach.call(document.querySelectorAll('#adv button'),function(b){b.disabled=phase!='roll'});
   opts('who','',false);$('who').value=turn;$('who').disabled=phase!='roll';
+  save();
 }
 function renderBoard2D(){
   var b=$('board'),cols=innerWidth<640?4:7,rows=Math.ceil((N+1)/cols);
@@ -1269,6 +1282,13 @@ var GIFT=[6,12,20,32,41,47,53,60,67,74],STAR=[34,44],TRAP={
  72:{i:'⛓️',n:'¡A la cárcel! Esperas 3 preguntas',skip:3},
  45:{i:'🏁',n:'¡Regresa al inicio!',go:0},
  83:{i:'🏁',n:'¡Regresa al inicio!',go:0},
+ 9:{i:'🦌',n:'El reno se escapó: pierdes 1 turno',skip:1},
+ 23:{i:'☃️',n:'Bola de nieve: regresa a la 16',go:16},
+ 36:{i:'🍪',n:'Te entretuviste con galletas: pierdes 1 turno',skip:1},
+ 56:{i:'🌲',n:'Te perdiste en el bosque: regresa a la 46',go:46},
+ 69:{i:'💡',n:'Se fueron las luces: pierdes 1 turno',skip:1},
+ 80:{i:'🛷',n:'¡Se volcó el trineo! Regresa a la 65',go:65},
+ 87:{i:'🎅',n:'Santa te regresa a la 73',go:73},
  19:{i:'🔥',n:'¡Chimenea! Pierdes un turno',skip:1},
  29:{i:'🧊',n:'¡Hielo resbaloso! Retrocede 5',go:24},
  38:{i:'🧝',n:'¡Duende travieso! Regresa a la casilla 26',go:26},
@@ -1281,19 +1301,21 @@ var SP63=[[0,10],[12,10],[12,0],[0,0],[0,8],[10,8],[10,2],[5,2]];
 function T(i,n,x){var o={i:i,n:n};for(var k in x)o[k]=x[k];return o}
 function setBoard(id){
   BRD=id||'navidad';JUMP={};GI='🎁';GIFT=NAV.G;STAR=NAV.S;TRAP=NAV.T;N=90;
-  if(BRD=='serp'){N=100;GIFT=[];STAR=[];TRAP={};JUMP={3:22,8:30,28:55,44:65,58:77,71:91,27:5,40:3,54:31,66:45,89:53,99:78}}
+  if(BRD=='serp'){N=100;GIFT=[];STAR=[];TRAP={12:T('🍌','¡Resbalón! Regresa a la 6',{go:6}),25:T('💤','Te quedaste dormido: pierdes 1 turno',{skip:1}),36:T('🌪️','¡Remolino! Regresa a la 26',{go:26}),48:T('⛓️','¡Cárcel! Esperas 3 turnos',{skip:3}),63:T('🕸️','¡Telaraña! Pierdes 1 turno',{skip:1}),74:T('💣','¡Bomba! Regresa a la 62',{go:62}),85:T('🌋','¡Volcán! Regresa a la 70',{go:70}),95:T('🏁','¡Regresa al inicio!',{go:0}),97:T('🕳️','¡Hoyo! Pierdes 2 turnos',{skip:2})};JUMP={3:22,8:30,28:55,44:65,58:77,71:91,27:5,40:3,54:31,66:45,89:53,99:78}}
   if(BRD=='loca'){N=63;GI='🦆';GIFT=[5,9,14,18,23,27,32,36,41,45,50,54,59];STAR=[];TRAP={
+    11:T('🌶️','¡Muy picante! Pierdes 1 turno',{skip:1}),25:T('🍌','¡Resbalón! Regresa a la 17',{go:17}),38:T('💤','Mal del puerco: pierdes 1 turno',{skip:1}),47:T('🐜','¡Hormigas! Regresa a la 35',{go:35}),56:T('🧊','¡Congelado! Pierdes 1 turno',{skip:1}),61:T('🌪️','¡Remolino! Regresa a la 44',{go:44}),
     6:T('🌉','¡El puente! Avanza a la 12',{go:12}),19:T('🍕','¡Atracón en la fonda! Pierdes 1 turno',{skip:1}),
     31:T('🕳️','¡Al pozo! Esperas 2 turnos',{skip:2}),42:T('🌀','¡Laberinto! Regresa a la 30',{go:30}),
     52:T('⛓️','¡Cárcel! Esperas 3 turnos',{skip:3}),58:T('💀','¡Calavera! Regresa al inicio',{go:0})}}
   if(BRD=='naci'){N=63;GI='🎲';GIFT=[26,53];STAR=[5,11,17,29,35,41,47,59];TRAP={
+    9:T('🌧️','Lluvia en el camino: pierdes 1 turno',{skip:1}),15:T('🐺','¡Un lobo! Regresa a la 8',{go:8}),24:T('😴','Te dormiste con los pastores: pierdes 1 turno',{skip:1}),38:T('🐏','Se escapó la oveja: regresa a la 28',{go:28}),49:T('⛰️','Subida pesada: pierdes 1 turno',{skip:1}),56:T('🌑','Se ocultó la estrella: regresa a la 45',{go:45}),61:T('🌪️','Tormenta de arena: regresa a la 48',{go:48}),
     19:T('🏠','No hay posada: pierdes 1 turno',{skip:1}),31:T('🪣','Te quedas en el pozo 2 turnos',{skip:2}),
     42:T('🏜️','Te perdiste en el desierto: regresa a la 30',{go:30}),52:T('⛓️','¡Cárcel! Esperas 3 turnos',{skip:3}),
     58:T('👑','Te vio Herodes: regresa al inicio',{go:0})}}
 }
 var ICON={loca:['🌮','🍩','🍉','🌽','🍕','🧁','🥑','🍓'],naci:['🐑','🫏','🐂','👼','🔥','🎵','🐪','🕯️']};
 function tileColor(i){
-  if(BRD=='serp')return i==N?'#ffc61a':['#f0642d','#f5c518','#3fae3a','#1f9bd7','#8a45c4'][(i+Math.floor(i/10))%5];return TRAP[i]?'#243b7a':STAR.indexOf(i)>-1?'#ffc61a':GIFT.indexOf(i)>-1?'#2b2b33':i==N?'#ffc61a':['#d7263d','#ff8fa0','#1f9d55'][i%3]}
+  if(BRD=='serp')return TRAP[i]?'#243b7a':i==N?'#ffc61a':['#f0642d','#f5c518','#3fae3a','#1f9bd7','#8a45c4'][(i+Math.floor(i/10))%5];return TRAP[i]?'#243b7a':STAR.indexOf(i)>-1?'#ffc61a':GIFT.indexOf(i)>-1?'#2b2b33':i==N?'#ffc61a':['#d7263d','#ff8fa0','#1f9d55'][i%3]}
 function tileTex(i){
   var c=mkCanvas(128,128),x=c.getContext('2d'),ic=i==0?'🚩':i==N?'🏆':TRAP[i]?TRAP[i].i:GIFT.indexOf(i)>-1?GI:STAR.indexOf(i)>-1?'⭐':ICON[BRD]?ICON[BRD][i%8]:'';
   x.fillStyle=tileColor(i);x.fillRect(0,0,128,128);x.strokeStyle='#fff';x.lineWidth=8;x.strokeRect(4,4,120,120);
@@ -1574,7 +1596,7 @@ function pub(){
   if(VIEW)return;
   var s={g:started?1:0,th:curTh,ti:$('ttl').textContent,sub:$('tag').textContent};
   if(started){
-    s.P=P.map(function(x){return{n:x.n,e:x.e,c:x.c,p:x.p}});s.N=N;s.brd=BRD;s.turn=turn;s.ph=phase;s.tg=target;s.secs=secs;s.dl=dl;s.msg=msgT;s.die=dieV;
+    s.P=P.map(function(x){return{n:x.n,e:x.e,c:x.c,p:x.p}});s.N=N;s.brd=BRD;s.turn=turn;s.ph=phase;s.tg=target;s.secs=secs;s.dl=dl;s.msg=msgT;s.die=dieV;s.al=al;
     if(phase=='question'){s.qq=cur.q;s.qa=qaT}
     if(phase=='won')s.win=$('wt').textContent;
   }
@@ -1584,10 +1606,10 @@ function applyView(s){
   var st=!!(s&&s.g);
   if(s&&s.th){if(curTh!=s.th)applyTheme(s.th);setTitle(s.ti||'',s.sub||'')}
   $('wait').classList.toggle('hide',st);$('game').classList.toggle('hide',!st);
-  if(!st){$('qm').classList.add('hide');$('wm').classList.add('hide');stopTimer();lastWon=false;lastDl=0;return}
+  if(!st){showAl(null);$('qm').classList.add('hide');$('wm').classList.add('hide');stopTimer();lastWon=false;lastDl=0;return}
   setBoard(s.brd);P=s.P;N=s.N;turn=s.turn;phase=s.ph;target=s.tg;secs=s.secs;
   setDie(s.die||3);$('dice').classList.toggle('rolling',phase=='rolling');
-  $('msg').textContent=s.msg||'';
+  $('msg').textContent=s.msg||'';showAl(s.al);
   renderAll();
   if(phase=='question'){
     var k=TILE[target%6];$('carta').style.setProperty('--k',k[0]);$('carta').style.setProperty('--t',k[1]);
@@ -1599,14 +1621,8 @@ function applyView(s){
   if(phase=='won'){$('wt').textContent=s.win||'';$('wm').classList.remove('hide');if(!lastWon){lastWon=true;confetti()}}
   else{$('wm').classList.add('hide');lastWon=false}
 }
-function roll(){
-  if(phase!='roll')return;phase='rolling';$('rb').disabled=true;say('');$('dice').classList.add('rolling');
-  var n=0,iv=setInterval(function(){
-    setDie(1+Math.floor(Math.random()*6));note(150+Math.random()*500,0,.05,'square');
-    if(++n>10){clearInterval(iv);var r=1+Math.floor(Math.random()*6);setDie(r);$('dice').classList.remove('rolling');
-      target=Math.min(N,P[turn].p+r);setTimeout(ask,500)}
-  },80);
-}
+var over=false,steps=0,al=null,alCb=null;
+function adv(r){if(phase!='roll')return;say('');steps=r;var raw=P[turn].p+r;over=raw>N;target=over?2*N-raw:raw;ask()}
 var used={},cur=null;
 function pick(cell){
   var lv=cell<=N/3?1:cell<=N*2/3?2:3,free=Q.filter(function(o){return !used[o.q]});
@@ -1621,7 +1637,7 @@ function ask(){
   var k=TILE[target%6];$('carta').style.setProperty('--k',k[0]);$('carta').style.setProperty('--t',k[1]);
   $('qt').textContent=P[turn].e+' '+P[turn].n;$('qn').textContent=target==N?'Casilla '+target+' · ¡Meta!':'Casilla '+target;
   $('qe').textContent=target==N?'🏆':FOOD[(target-1)%FOOD.length];
-  $('qq').textContent=cur.q;$('qa').textContent='';qaT='';
+  $('qq').textContent=cur.q;qaT='';hideA=false;myAns();
   $('qm').classList.remove('hide');startTimer();pub();
 }
 function startTimer(fd){
@@ -1635,12 +1651,16 @@ function startTimer(fd){
   },100);
 }
 function stopTimer(){clearInterval(tmr)}
+var hideA=false;
+function myAns(){$('qa').textContent=qaT||(hideA?'':'🔒 Respuesta (solo tú): '+(cur.a||'(sin respuesta)')+(cur.x?' — '+cur.x:''))}
+function toggleAns(){hideA=!hideA;myAns()}
+function cancelQ(){if(phase=='question'){stopTimer();$('qm').classList.add('hide');phase='roll';say('↩️ Jugada cancelada');renderAll()}}
 function showAns(){if(phase=='question'){qaT='✅ '+(cur.a||'(sin respuesta)');$('qa').textContent=qaT;pub()}}
-function snap(){hist.push({p:P.map(function(x){return x.p}),s:P.map(function(x){return x.skip}),t:turn})}
+function snap(){hist.push({f:JSON.stringify(fails),p:P.map(function(x){return x.p}),s:P.map(function(x){return x.skip}),t:turn})}
 function good(){
   if(phase!='question')return;stopTimer();snap();phase='moving';$('qm').classList.add('hide');
   say('✅ ¡Correcto! Avanza a la casilla '+target);sfxGood();
-  walk(turn,target,land);
+  if(cur.x)popup('📘','¡Correcto! '+cur.a,cur.x,function(){go(turn,land)});else go(turn,land);
 }
 function bad(){if(phase=='question'){sfxBad();fail('❌ Respondió mal')}}
 function timeout(){if(phase=='question'){sfxBuzz();fail('⏰ Se acabó el tiempo')}}
@@ -1649,13 +1669,13 @@ function opts(sel,first,skipTurn){
   P.forEach(function(p,k){if(skipTurn&&k==turn)return;var o=new Option(p.e+' '+p.n+(p.skip?' ⛓️ espera '+p.skip:'')+' · casilla '+p.p,k);o.disabled=p.skip>0;e.add(o)});
 }
 function fail(m){
-  stopTimer();snap();phase='penalty';$('qm').classList.add('hide');
+  stopTimer();snap();fails[cur.q]={a:cur.a,x:cur.x,n:(fails[cur.q]?fails[cur.q].n:0)+1};phase='penalty';$('qm').classList.add('hide');
   $('pt').textContent=m+': '+P[turn].n;opts('st','<option value="">Nadie roba</option>',true);
   $('nb').value=Math.max(1,Math.min(12,back||3));$('pm').classList.remove('hide');pub();
 }
 function pen(t){
   if(phase!='penalty')return;phase='moving';$('pm').classList.add('hide');
-  var k=turn,p=P[k],v=$('st').value,steps=target-p.p,to=p.p;
+  var k=turn,p=P[k],v=$('st').value,to=p.p;
   var n=t=='rand'?1+Math.floor(Math.random()*12):Math.max(1,Math.min(12,+$('nb').value||1));
   if(t=='back'||t=='rand'){to=Math.max(0,p.p-n);say('⬅️ '+p.n+' retrocede '+n)}
   if(t=='start'){to=0;say('🏁 '+p.n+' regresa al inicio')}
@@ -1664,9 +1684,9 @@ function pen(t){
   walk(k,to,function(){var d=moved?down(p.p):null;d!=null?slide(k,d,done):done()});
   function done(){
     if(v==='')return setTimeout(next,800);
-    var q=P[+v];turn=+v;target=Math.min(N,q.p+steps);
+    var q=P[+v];turn=+v;var raw=q.p+steps;over=raw>N;target=over?2*N-raw:raw;
     say('🦊 '+q.n+' roba el avance y llega a la '+target);sfxGift();
-    setTimeout(function(){walk(turn,target,land)},900);
+    setTimeout(function(){go(turn,land)},900);
   }
 }
 function pickP(k){if(phase=='roll'&&!P[k].skip){turn=k;renderAll()}}
@@ -1676,16 +1696,26 @@ function walk(i,to,cb){
     p.p+=p.p<to?1:-1;sfxHop(p.p);renderBoard();
   },fast?90:320);
 }
-function slide(k,to,cb){var p=P[k],up=to>p.p;say((up?'🪜 ¡Escalera! '+p.n+' sube a la ':'🐍 ¡Serpiente! '+p.n+' baja a la ')+to);up?sfxGift():sfxTrap();
-  setTimeout(function(){p.p=to;renderBoard();setTimeout(cb,900)},900)}
+function popup(i,t,m,cb){al={i:i,t:t,m:m};alCb=cb;phase='moving';showAl(al);renderAll();pub()}
+function showAl(a){$('tm').classList.toggle('hide',!a);if(a){$('ti2').textContent=a.i;$('tt2').textContent=a.t;$('tx').textContent=a.m}}
+function contAl(){if(VIEW||!al)return;var cb=alCb;al=alCb=null;showAl(null);pub();cb()}
+function go(k,cb){if(!over)return walk(k,target,cb);
+  walk(k,N,function(){sfxTrap();popup('↩️','¡Te pasaste! No ganas','Se necesita el número exacto: '+P[k].n+' rebota a la casilla '+target,function(){walk(k,target,cb)})})}
+function fix(){var v=parseInt($('mv').value,10);if(phase!='roll'||!(v>=0&&v<N))return say('Escribe una casilla de 0 a '+(N-1)+' cuando no haya una jugada en curso');
+  snap();P[turn].p=v;P[turn].skip=0;$('mv').value='';say('✏️ '+P[turn].n+' quedó en la casilla '+v);renderAll()}
+function slide(k,to,cb){var p=P[k],up=to>p.p;up?sfxGift():sfxTrap();
+  popup(up?'🪜':'🐍',up?'¡Escalera! Subes':'¡Serpiente! Pierdes terreno',p.n+(up?' sube':' baja')+' a la casilla '+to,function(){p.p=to;renderBoard();setTimeout(cb,900)})}
 function down(p){if(JUMP[p]<p)return JUMP[p];for(var k in JUMP)if(JUMP[k]==p&&+k<p)return +k;return null}
 function again(m){phase='roll';say(m);renderAll()}
 function land(){
   var p=P[turn],t=TRAP[p.p];
   if(p.p>=N)return win();
   if(JUMP[p.p]!=null)return slide(turn,JUMP[p.p],next);
-  if(t){say(t.i+' '+t.n);sfxTrap();if(t.skip){p.skip=t.skip;return setTimeout(next,2200)}
-    return setTimeout(function(){walk(turn,t.go,function(){setTimeout(next,700)})},1500)}
+  if(t){sfxTrap();
+    var h=t.skip?'⛔ ¡Trampa! No avanzas':t.go<p.p?'❌ ¡Trampa! Pierdes terreno':'🎉 ¡Suerte! Avanzas';
+    return popup(t.i,h,p.n+': '+t.n,function(){
+      if(t.skip){p.skip=t.skip;return next()}
+      walk(turn,t.go,function(){setTimeout(next,700)})})}
   var g=GIFT.indexOf(p.p);
   if(g>-1){sfxGift();var to=GIFT[g+1];if(!to)return again('¡Tira otra vez!');
     say(GI+' ¡Sigue saltando! Vas a la '+to+' y tira otra vez');return setTimeout(function(){walk(turn,to,function(){again(GI+' Tira otra vez')})},1200)}
@@ -1699,19 +1729,37 @@ function next(){
   if(P[turn]&&hist.length&&turn==hist[hist.length-1].t){var j=(turn+1)%P.length;while(P[j].skip>0)j=(j+1)%P.length;turn=j}
   phase='roll';renderAll();
 }
-function win(){
-  phase='won';sfxWin();
-  $('wt').textContent='¡Ganó '+P[turn].e+' '+P[turn].n+'!';
+var fails={},endAt=0;
+function listFails(){var k=Object.keys(fails).sort(function(a,b){return fails[b].n-fails[a].n});
+  $('fl').innerHTML=k.length?'<b>📋 Para repasar:</b><ol>'+k.map(function(q){var o=fails[q];return '<li>'+esc(q)+' → <b>'+esc(o.a||'')+'</b>'+(o.x?' ('+esc(o.x)+')':'')+(o.n>1?' · fallada '+o.n+' veces':'')+'</li>'}).join('')+'</ol>':''}
+function finish(ask_){
+  if(phase!='roll'||(ask_&&!confirm('¿Terminar la partida ahora? Gana quien vaya más adelante.')))return;
+  var m=Math.max.apply(null,P.map(function(p){return p.p}));endAt=0;snap();
+  win('¡Gana '+P.filter(function(p){return p.p==m}).map(function(p){return p.e+' '+p.n}).join(' y ')+'! (casilla '+m+')');
+}
+setInterval(function(){if(VIEW||!started)return;var c=$('clk');if(!endAt){c.textContent='';return}
+  var l=Math.max(0,endAt-Date.now()),sec=Math.ceil(l/1000);c.textContent='⏳ '+Math.floor(sec/60)+':'+('0'+sec%60).slice(-2)+(l?'':' · termina al acabar esta jugada');if(!l)finish()},500);
+function save(){if(VIEW||!started||phase!='roll')return;
+  ls('oca-save',JSON.stringify({P:P,turn:turn,brd:BRD,qs:$('qs').value,hist:hist.slice(-20),fails:fails,left:endAt?Math.max(1,endAt-Date.now()):0}))}
+function showCont(){var b=$('cont');if(b)b.classList.toggle('hide',!ls('oca-save'))}
+function cont(){var d;try{d=JSON.parse(ls('oca-save'))}catch(e){}if(!d)return;
+  $('qs').value=d.qs;$('brd').value=d.brd;start();if(!started)return;
+  P=d.P;turn=d.turn;hist=d.hist;fails=d.fails||{};endAt=d.left?Date.now()+d.left:0;renderAll();say('💾 Partida recuperada')}
+function full(){var d=document;if(d.fullscreenElement)return d.exitFullscreen();var r=d.documentElement.requestFullscreen;if(r)r.call(d.documentElement).catch(function(){say('Este navegador no permite pantalla completa; usa F11')})}
+function win(txt){
+  phase='won';sfxWin();ls('oca-save','');listFails();
+  $('wt').textContent=txt||'¡Ganó '+P[turn].e+' '+P[turn].n+'!';
   $('wm').classList.remove('hide');confetti();pub();
 }
 function undo(){
-  if(!hist.length||(phase!='roll'&&phase!='won'))return;
-  var h=hist.pop();P.forEach(function(x,k){x.p=h.p[k];x.skip=h.s[k]});turn=h.t;phase='roll';
+  if(!hist.length||(phase!='roll'&&phase!='won'&&phase!='penalty'))return;
+  $('pm').classList.add('hide');
+  var h=hist.pop();fails=JSON.parse(h.f||'{}');P.forEach(function(x,k){x.p=h.p[k];x.skip=h.s[k]});turn=h.t;phase='roll';
   $('wm').classList.add('hide');say('↩️ Jugada deshecha');renderAll();
 }
 function reset(){
-  stopTimer();phase='';started=false;$('pm').classList.add('hide');$('wm').classList.add('hide');$('qm').classList.add('hide');
-  $('game').classList.add('hide');$('setup').classList.remove('hide');pub();
+  stopTimer();phase='';started=false;al=alCb=null;showAl(null);$('pm').classList.add('hide');$('wm').classList.add('hide');$('qm').classList.add('hide');
+  $('game').classList.add('hide');$('setup').classList.remove('hide');showCont();pub();
 }
 window.addEventListener('resize',function(){if(P.length&&!$('game').classList.contains('hide'))renderBoard()});
 
@@ -1725,6 +1773,8 @@ function confetti(){
     if(++f<400)requestAnimationFrame(loop);else x.clearRect(0,0,cv.width,cv.height);
   })();
 }
+showCont();
+(function(){var st=document.createElement('style');st.textContent='#qq{font-size:clamp(1.8rem,4.5vw,3.2rem)!important;line-height:1.25}';document.head.appendChild(st)})();
 if(VIEW){
   document.body.classList.add('view');$('setup').classList.add('hide');$('snd').classList.add('hide');
   try{applyView(JSON.parse(ls('oca_state')||'null'))}catch(e){applyView(null)}
